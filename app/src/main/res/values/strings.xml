@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Apple Juice</string>
+    <string name="tagline">รับสายอัตโนมัติจากเบอร์ที่ตั้งไว้</string>
+
+    <!-- Default phone app -->
+    <string name="set_default">ตั้งเป็นแอปโทรหลัก</string>
+    <string name="open_default_apps">เปิดหน้าตั้งค่าแอปเริ่มต้น</string>
+    <string name="pick_in_settings">เลือก Apple Juice ในหัวข้อ “แอปโทรศัพท์”</string>
+    <string name="status_not_default">ยังไม่ได้ตั้งเป็นแอปโทรหลัก</string>
+    <string name="status_not_default_detail">กดปุ่มด้านล่างแล้วเลือก Apple Juice ไม่งั้นแอปจะรับสายให้ไม่ได้</string>
+    <string name="status_disabled">ปิดรับสายอัตโนมัติอยู่</string>
+    <string name="status_disabled_detail">สายเข้าจะดังตามปกติ เปิดสวิตช์ด้านล่างเมื่ออยากให้รับเอง</string>
+    <string name="status_no_numbers">ยังไม่มีเบอร์ในลิสต์</string>
+    <string name="status_no_numbers_detail">เพิ่มเบอร์ด้านล่างอย่างน้อย 1 เบอร์</string>
+    <string name="status_ready">พร้อมใช้งาน</string>
+    <string name="status_ready_detail">เบอร์ในลิสต์โทรมา แอปจะรับเองแล้วเปิดลำโพง (ถ้าใส่หูฟังอยู่ เสียงจะเข้าหูฟังแทน)</string>
+    <string name="return_to_call">กลับไปหน้าคุยสาย</string>
+
+    <!-- Permissions -->
+    <string name="perm_notif">อนุญาตการแจ้งเตือน เพื่อให้สายเรียกเข้าขึ้นตอนล็อกจอ และกลับเข้าหน้าคุยสายได้</string>
+    <string name="perm_fsi">อนุญาตให้แสดงสายเรียกเข้าเต็มจอ</string>
+    <string name="allow">อนุญาต</string>
+
+    <!-- Settings -->
+    <string name="auto_answer">รับสายอัตโนมัติ</string>
+    <string name="delay_title">รอก่อนรับสาย</string>
+    <string name="delay_hint">มีเวลากดยกเลิกก่อนแอปรับ</string>
+    <string name="delay_value">%1$d วิ</string>
+    <string name="delay_now">ทันที</string>
+    <string name="decrease">ลด</string>
+    <string name="increase">เพิ่ม</string>
+    <string name="numbers_title">เบอร์ที่จะรับอัตโนมัติ</string>
+    <string name="numbers_empty">ยังไม่มีเบอร์ พิมพ์เบอร์ด้านล่างแล้วกด “เพิ่ม”</string>
+    <string name="number_hint">พิมพ์เบอร์ เช่น 0812345678</string>
+    <string name="add">เพิ่ม</string>
+    <string name="pick_contact">เลือกจากรายชื่อ</string>
+    <string name="open_dialer">เปิดแป้นโทร</string>
+    <string name="footer">ไม่อัดเสียง · ไม่ใช้อินเทอร์เน็ต · ไม่ต้องเปิดแอปค้างไว้</string>
+    <string name="version_fmt">เวอร์ชัน %1$s</string>
+
+    <string name="added">เพิ่มเบอร์แล้ว</string>
+    <string name="duplicate">มีเบอร์นี้ในลิสต์แล้ว</string>
+    <string name="invalid_number">เบอร์ไม่ถูกต้อง</string>
+    <string name="type_number_first">พิมพ์เบอร์ก่อน</string>
+    <string name="no_contacts_app">ไม่พบแอปรายชื่อ</string>
+    <string name="contact_read_failed">อ่านเบอร์จากรายชื่อไม่ได้</string>
+    <string name="delete_title">ลบเบอร์นี้?</string>
+    <string name="delete_msg">%1$s จะไม่ถูกรับสายอัตโนมัติอีก</string>
+    <string name="delete">ลบ</string>
+    <string name="cancel">ยกเลิก</string>
+
+    <!-- Dial pad -->
+    <string name="dialer_title">แป้นโทร</string>
+    <string name="dial_hint">กดเบอร์</string>
+    <string name="call">โทร</string>
+    <string name="back">กลับ</string>
+    <string name="backspace">ลบตัวเลข</string>
+    <string name="pasted">วางเบอร์แล้ว</string>
+    <string name="need_call_permission">ต้องอนุญาตการโทรก่อน</string>
+    <string name="call_failed">โทรไม่สำเร็จ</string>
+    <string name="sim_n">SIM %1$d</string>
+
+    <!-- Call screen -->
+    <string name="incoming_call">สายเรียกเข้า</string>
+    <string name="dialing">กำลังโทรออก…</string>
+    <string name="in_call">กำลังคุยสาย</string>
+    <string name="on_hold">พักสาย</string>
+    <string name="call_ended">วางสายแล้ว</string>
+    <string name="choose_sim">เลือกซิมที่จะโทร</string>
+    <string name="unknown_number">ไม่แสดงหมายเลข</string>
+    <string name="auto_answer_in">รับอัตโนมัติใน %1$d วิ</string>
+    <string name="auto_answer_hint">รับแล้วจะเปิดลำโพงให้</string>
+    <string name="cancel_auto">ยกเลิกรับอัตโนมัติ</string>
+    <string name="answer">รับสาย</string>
+    <string name="decline">ปฏิเสธ</string>
+    <string name="hang_up">วางสาย</string>
+    <string name="mute">ปิดไมค์</string>
+    <string name="keypad">แป้นกด</string>
+    <string name="speaker">ลำโพง</string>
+    <string name="waiting_call">สายเรียกเข้าอีกสาย: %1$s</string>
+    <string name="held_call">พักสายอยู่: %1$s</string>
+    <string name="swap">สลับสาย</string>
+
+    <!-- Notifications -->
+    <string name="channel_incoming">สายเรียกเข้า</string>
+    <string name="channel_ongoing">กำลังคุยสาย</string>
+    <string name="notif_auto_answer">รับอัตโนมัติใน %1$d วิ</string>
+</resources>

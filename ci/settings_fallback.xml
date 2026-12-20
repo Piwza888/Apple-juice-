@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="enabled" value="true" />
+    <int name="delay_sec" value="2" />
+    <string name="numbers">[{&quot;n&quot;:&quot;0812345678&quot;,&quot;name&quot;:&quot;&quot;},{&quot;n&quot;:&quot;082-345-6789&quot;,&quot;name&quot;:&quot;&quot;}]</string>
+</map>

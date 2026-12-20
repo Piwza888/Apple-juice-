@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingLeft="24dp"
+    android:paddingRight="24dp">
+
+    <TextView
+        android:id="@+id/txtState"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:gravity="center"
+        android:textColor="@color/call_text2"
+        android:textSize="17sp" />
+
+    <ImageView
+        android:id="@+id/imgAvatar"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:layout_marginTop="18dp"
+        android:background="@drawable/bg_avatar"
+        android:importantForAccessibility="no"
+        android:padding="22dp"
+        android:src="@drawable/ic_person"
+        android:tint="#FFFFFF" />
+
+    <TextView
+        android:id="@+id/txtName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="2"
+        android:textColor="#FFFFFF"
+        android:textSize="30sp" />
+
+    <TextView
+        android:id="@+id/txtNumber"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:textColor="@color/call_text2"
+        android:textSize="17sp" />
+
+    <!-- Auto-answer countdown -->
+    <LinearLayout
+        android:id="@+id/boxAuto"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:background="@drawable/bg_call_box"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/txtAuto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/auto_answer_hint"
+            android:textColor="@color/call_text2"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnCancelAuto"
+            style="@style/CallPillButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/cancel_auto" />
+    </LinearLayout>
+
+    <!-- Pick a SIM for an outgoing call -->
+    <LinearLayout
+        android:id="@+id/boxSim"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/choose_sim"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
+
+        <LinearLayout
+            android:id="@+id/simButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal" />
+    </LinearLayout>
+
+    <!-- Second call: waiting or on hold -->
+    <LinearLayout
+        android:id="@+id/boxOther"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/bg_call_box"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/txtOther"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btnOtherDecline"
+            style="@style/CallPillButton.Red"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/decline" />
+
+        <Button
+            android:id="@+id/btnOtherAnswer"
+            style="@style/CallPillButton.Green"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/answer" />
+    </LinearLayout>
+
+    <!-- Tone keypad (press 1, 2, 3… for call-centre menus) -->
+    <LinearLayout
+        android:id="@+id/boxKeypad"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/txtDtmf"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="start"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textSize="24sp" />
+
+        <GridLayout
+            android:id="@+id/gridDtmf"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:columnCount="3" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- In-call buttons -->
+    <LinearLayout
+        android:id="@+id/rowControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="28dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/btnMute"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/bg_toggle"
+                android:contentDescription="@string/mute"
+                android:padding="18dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mic_off"
+                android:tint="@color/toggle_icon" />
+
+            <TextView
+                style="@style/CallLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/mute" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/btnKeypad"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/bg_toggle"
+                android:contentDescription="@string/keypad"
+                android:padding="18dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_dialpad"
+                android:tint="@color/toggle_icon" />
+
+            <TextView
+                style="@style/CallLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/keypad" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/btnSpeaker"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/bg_toggle"
+                android:contentDescription="@string/speaker"
+                android:padding="18dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_volume_up"
+                android:tint="@color/toggle_icon" />
+
+            <TextView
+                style="@style/CallLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/speaker" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Ringing: decline / answer -->
+    <LinearLayout
+        android:id="@+id/rowRinging"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="44dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/btnDecline"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:background="@drawable/bg_circle_red"
+                android:contentDescription="@string/decline"
+                android:padding="20dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_call_end"
+                android:tint="#FFFFFF" />
+
+            <TextView
+                style="@style/CallLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/decline" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/btnAnswer"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:background="@drawable/bg_circle_green"
+                android:contentDescription="@string/answer"
+                android:padding="20dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_call"
+                android:tint="#FFFFFF" />
+
+            <TextView
+                style="@style/CallLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/answer" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Hang up -->
+    <ImageButton
+        android:id="@+id/btnEnd"
+        android:layout_width="76dp"
+        android:layout_height="76dp"
+        android:layout_marginBottom="44dp"
+        android:background="@drawable/bg_circle_red"
+        android:contentDescription="@string/hang_up"
+        android:padding="20dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_call_end"
+        android:tint="#FFFFFF"
+        android:visibility="gone" />
+</LinearLayout>

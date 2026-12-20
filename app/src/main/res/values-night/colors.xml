@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0F1115</color>
+    <color name="surface">#1A1D24</color>
+    <color name="surface2">#252A33</color>
+    <color name="text">#F3F4F6</color>
+    <color name="text2">#9CA3AF</color>
+    <color name="divider">#2B303A</color>
+    <color name="brand_text">#FBBF24</color>
+    <color name="soft">#3A2A10</color>
+    <color name="ok">#4ADE80</color>
+    <color name="warn">#FBBF24</color>
+</resources>
