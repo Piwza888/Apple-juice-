@@ -87,11 +87,31 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Pick the emulator image
+        id: image
+        run: |
+          level="${{ matrix.api }}"
+          target="google_apis"
+          if [ "${{ matrix.experimental }}" = "true" ]; then
+            SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager"
+            LIST="$("$SDKM" --list 2>/dev/null | grep -oE "system-images;android-[^;]+;[^;]+;x86_64" | sort -uV)"
+            echo "Newest x86_64 images:"; echo "$LIST" | grep -E "android-3[6-9]" || true
+            pick="$(echo "$LIST" | grep -E "android-${level}[^;]*;google_apis;x86_64" | tail -1)"
+            [ -n "$pick" ] || pick="$(echo "$LIST" | grep -E "android-${level}[^;]*;google_apis_playstore;x86_64" | tail -1)"
+            if [ -n "$pick" ]; then
+              level="$(echo "$pick" | cut -d';' -f2 | sed 's/^android-//')"
+              target="$(echo "$pick" | cut -d';' -f3)"
+            fi
+          fi
+          echo "Using android-$level / $target"
+          echo "level=$level" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
       - name: Simulated calls on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
+          api-level: ${{ steps.image.outputs.level }}
+          target: ${{ steps.image.outputs.target }}
           arch: x86_64
           profile: pixel_5
           disable-animations: true
