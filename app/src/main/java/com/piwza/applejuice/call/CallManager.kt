@@ -35,6 +35,9 @@ object CallManager {
     private const val MAX_SPEAKER_ATTEMPTS = 4
     private const val SPEAKER_RETRY_MS = 800L
 
+    /** How long a new incoming call waits for the call screen before falling back to a pop-up notification. */
+    private const val SCREEN_GRACE_MS = 1500L
+
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = LinkedHashSet<Listener>()
 
@@ -63,8 +66,14 @@ object CallManager {
 
     private var proximityLock: PowerManager.WakeLock? = null
 
+    /** True while the call screen is showing; the notification then stays quiet instead of popping up over it. */
+    var callScreenVisible = false
+        private set
+    private var popupHeldUntil = 0L
+
     private val answerRunnable = Runnable { performAutoAnswer() }
     private val speakerRunnable = Runnable { ensureSpeaker() }
+    private val refreshRunnable = Runnable { refresh() }
 
     private val callCallback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -98,10 +107,25 @@ object CallManager {
         call.registerCallback(callCallback)
         val state = stateOf(call)
         AJLog.i("AJ_ADDED ${describe(call)} state=${stateName(state)}")
-        if (state == Call.STATE_RINGING) maybeAutoAnswer(call)
+        if (state == Call.STATE_RINGING) {
+            maybeAutoAnswer(call)
+            // Give the call screen a moment to appear; only if it doesn't, pop up the notification.
+            popupHeldUntil = SystemClock.elapsedRealtime() + SCREEN_GRACE_MS
+            handler.removeCallbacks(refreshRunnable)
+            handler.postDelayed(refreshRunnable, SCREEN_GRACE_MS + 50L)
+        }
         refresh()
         openCallScreen(svc)
     }
+
+    fun setCallScreenVisible(visible: Boolean) {
+        if (callScreenVisible == visible) return
+        callScreenVisible = visible
+        refresh()
+    }
+
+    /** True for a short time after a call arrives, while the call screen is opening. */
+    fun isPopupHeld(): Boolean = SystemClock.elapsedRealtime() < popupHeldUntil
 
     fun onCallRemoved(call: Call) {
         call.unregisterCallback(callCallback)

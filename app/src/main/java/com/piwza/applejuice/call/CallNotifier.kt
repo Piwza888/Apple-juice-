@@ -27,7 +27,13 @@ object CallNotifier {
             val current = CallManager.foregroundCall() ?: CallManager.heldCall()
             when {
                 current != null -> nm.notify(NOTIFICATION_ID, ongoing(ctx, current))
-                ringing != null -> nm.notify(NOTIFICATION_ID, incoming(ctx, ringing))
+                ringing != null -> when {
+                    // The call screen is up: keep the notification in the shade, no pop-up over the screen.
+                    CallManager.callScreenVisible -> nm.notify(NOTIFICATION_ID, incoming(ctx, ringing, quiet = true))
+                    // The call screen is still opening: wait, and pop up only if it never shows.
+                    CallManager.isPopupHeld() -> Unit
+                    else -> nm.notify(NOTIFICATION_ID, incoming(ctx, ringing, quiet = false))
+                }
                 else -> nm.cancel(NOTIFICATION_ID)
             }
         } catch (e: Exception) {
@@ -35,7 +41,7 @@ object CallNotifier {
         }
     }
 
-    private fun incoming(ctx: Context, call: Call): Notification {
+    private fun incoming(ctx: Context, call: Call, quiet: Boolean): Notification {
         val pending = CallManager.pendingCall === call
         val seconds = CallManager.pendingSecondsLeft().coerceAtLeast(0)
         val text = if (pending) {
@@ -43,7 +49,7 @@ object CallNotifier {
         } else {
             ctx.getString(R.string.incoming_call)
         }
-        val builder = Notification.Builder(ctx, CHANNEL_INCOMING)
+        val builder = Notification.Builder(ctx, if (quiet) CHANNEL_ONGOING else CHANNEL_INCOMING)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(CallManager.displayName(ctx, call))
             .setContentText(text)
@@ -52,7 +58,8 @@ object CallNotifier {
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(screenIntent(ctx, null))
-            .setFullScreenIntent(screenIntent(ctx, null), true)
+        if (!quiet) builder.setFullScreenIntent(screenIntent(ctx, null), true)
+        builder
             .addAction(broadcastAction(ctx, R.drawable.ic_call_end, R.string.decline, CallActionReceiver.ACTION_DECLINE))
             .addAction(
                 Notification.Action.Builder(

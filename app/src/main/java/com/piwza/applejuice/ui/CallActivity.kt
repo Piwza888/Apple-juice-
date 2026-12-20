@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.telecom.Call
 import android.text.format.DateUtils
 import android.view.View
@@ -127,10 +128,23 @@ class CallActivity : Activity(), CallManager.Listener {
         handler.post(ticker)
     }
 
+    override fun onResume() {
+        super.onResume()
+        CallManager.setCallScreenVisible(true)
+    }
+
     override fun onStop() {
         CallManager.removeListener(this)
         handler.removeCallbacks(ticker)
+        // Screen switched off (power button, ear sensor): the person did not leave the call screen.
+        val screenOn = getSystemService(PowerManager::class.java)?.isInteractive ?: true
+        if (isFinishing || screenOn) CallManager.setCallScreenVisible(false)
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        CallManager.setCallScreenVisible(false)
+        super.onDestroy()
     }
 
     override fun onCallStateChanged() {

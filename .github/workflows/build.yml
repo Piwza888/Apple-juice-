@@ -64,10 +64,16 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    # Android 17 is tested too, but only as extra information while its emulator image is new.
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         api: [33, 36]
+        experimental: [false]
+        include:
+          - api: 37
+            experimental: true
     steps:
       - uses: actions/checkout@v5
 
