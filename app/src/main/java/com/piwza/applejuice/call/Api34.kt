@@ -23,6 +23,11 @@ internal object Api34 {
     fun find(endpoints: List<Any>, route: AudioRoute): Any? =
         endpoints.firstOrNull { it is CallEndpoint && routeOf(it) == route }
 
+    fun nameOf(endpoints: List<Any>, route: AudioRoute): String? {
+        val endpoint = find(endpoints, route) as? CallEndpoint ?: return null
+        return endpoint.endpointName.toString().takeIf { it.isNotBlank() }
+    }
+
     fun request(service: InCallService, endpoint: Any) {
         val target = endpoint as? CallEndpoint ?: return
         service.requestCallEndpointChange(

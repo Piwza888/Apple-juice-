@@ -2,6 +2,7 @@ package com.piwza.applejuice.call
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -32,10 +33,10 @@ object CallManager {
     }
 
     private const val MIN_ANSWER_DELAY_MS = 300L
-    private const val MAX_SPEAKER_ATTEMPTS = 4
-    private const val SPEAKER_RETRY_MS = 800L
+    private const val MAX_ROUTE_ATTEMPTS = 4
+    private const val ROUTE_RETRY_MS = 800L
     /** After an auto-answer, keep an eye on the sound route this long in case the phone moves it back. */
-    private const val SPEAKER_WATCH_MS = 6000L
+    private const val ROUTE_WATCH_MS = 6000L
 
     /** How long a new incoming call waits for the call screen before falling back to a pop-up notification. */
     private const val SCREEN_GRACE_MS = 1500L
@@ -63,10 +64,16 @@ object CallManager {
     private var pendingAnswerAt = 0L
     private val evaluated = HashSet<Call>()
     private val autoAnswered = HashSet<Call>()
-    private val speakerHandled = HashSet<Call>()
-    private var speakerAttempts = 0
-    private var speakerWatchUntil = 0L
+    private val routeHandled = HashSet<Call>()
+    private var routeAttempts = 0
+    private var routeWatchUntil = 0L
     private var userChoseRoute = false
+
+    /** Where the sound should go for the call the app answered by itself (from the settings). */
+    private var autoTarget = AudioRoute.SPEAKER
+    private var autoVolumeStep = 0
+    private var volumeSetFor: Call? = null
+    private var volumeToRestore: Int? = null
 
     private var proximityLock: PowerManager.WakeLock? = null
 
@@ -76,7 +83,7 @@ object CallManager {
     private var popupHeldUntil = 0L
 
     private val answerRunnable = Runnable { performAutoAnswer() }
-    private val speakerRunnable = Runnable { ensureSpeaker() }
+    private val routeRunnable = Runnable { ensureAutoRoute() }
     private val refreshRunnable = Runnable { refresh() }
 
     private val callCallback = object : Call.Callback() {
@@ -102,7 +109,8 @@ object CallManager {
         if (service !== svc) return
         service = null
         clearPending()
-        handler.removeCallbacks(speakerRunnable)
+        handler.removeCallbacks(routeRunnable)
+        restoreAutoVolume()
         releaseProximity()
     }
 
@@ -138,13 +146,14 @@ object CallManager {
         if (pendingCall === call) clearPending()
         evaluated.remove(call)
         autoAnswered.remove(call)
-        speakerHandled.remove(call)
+        routeHandled.remove(call)
+        if (volumeSetFor === call) restoreAutoVolume()
         AJLog.i("AJ_REMOVED ${describe(call)}")
         if (calls.isEmpty()) {
-            handler.removeCallbacks(speakerRunnable)
+            handler.removeCallbacks(routeRunnable)
             isMuted = false
             userChoseRoute = false
-            speakerWatchUntil = 0L
+            routeWatchUntil = 0L
         }
         refresh()
     }
@@ -157,14 +166,14 @@ object CallManager {
         }
         isMuted = state.isMuted
         AJLog.i("AJ_ROUTE route=$route available=$availableRoutes muted=$isMuted")
-        watchSpeaker()
+        watchAutoRoute()
         refresh()
     }
 
     fun onEndpointChanged(newRoute: AudioRoute) {
         route = newRoute
         AJLog.i("AJ_ROUTE route=$route")
-        watchSpeaker()
+        watchAutoRoute()
         refresh()
     }
 
@@ -184,9 +193,12 @@ object CallManager {
         when (state) {
             Call.STATE_RINGING -> maybeAutoAnswer(call)
             Call.STATE_ACTIVE ->
-                if (call in autoAnswered && call !in speakerHandled) startSpeakerForAutoAnswer()
-            Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED ->
+                if (call in autoAnswered && call !in routeHandled) startAutoRoute()
+            Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> {
                 if (pendingCall === call) clearPending()
+                // Put the call volume back while the call's sound device is still in use.
+                if (volumeSetFor === call) restoreAutoVolume()
+            }
         }
         // Another call got going while one was waiting to be auto-answered: leave it to the person.
         val pending = pendingCall
@@ -227,7 +239,12 @@ object CallManager {
             hasOtherCall(call) -> AJLog.i("AJ_SKIP ${describe(call)} reason=busy")
             else -> {
                 autoAnswered.add(call)
-                AJLog.i("AJ_ANSWER ${describe(call)}")
+                appContext?.let { ctx ->
+                    val settings = Settings.get(ctx)
+                    autoTarget = if (settings.autoRoute == Settings.AutoRoute.EARPIECE) AudioRoute.EARPIECE else AudioRoute.SPEAKER
+                    autoVolumeStep = settings.autoVolumeStep
+                }
+                AJLog.i("AJ_ANSWER ${describe(call)} sound=$autoTarget volumeStep=$autoVolumeStep")
                 call.answer(VideoProfile.STATE_AUDIO_ONLY)
             }
         }
@@ -254,60 +271,133 @@ object CallManager {
         return ((ms + 999) / 1000).toInt().coerceAtLeast(0)
     }
 
-    // ---------------------------------------------------------------- speaker
+    // ---------------------------------------------------------------- sound after an auto-answer
 
-    private fun startSpeakerForAutoAnswer() {
-        speakerAttempts = 0
+    private fun activeAutoCall(): Call? =
+        calls.firstOrNull { it in autoAnswered && stateOf(it) == Call.STATE_ACTIVE }
+
+    private fun startAutoRoute() {
+        routeAttempts = 0
         userChoseRoute = false
-        speakerWatchUntil = SystemClock.elapsedRealtime() + SPEAKER_WATCH_MS
-        handler.removeCallbacks(speakerRunnable)
+        routeWatchUntil = SystemClock.elapsedRealtime() + ROUTE_WATCH_MS
+        handler.removeCallbacks(routeRunnable)
         // A Bluetooth headset takes a moment to connect; wait so it is not overridden.
         val wait = if (AudioRoute.BLUETOOTH in availableRoutes) 1500L else 400L
-        handler.postDelayed(speakerRunnable, wait)
+        handler.postDelayed(routeRunnable, wait)
     }
 
-    private fun ensureSpeaker() {
-        val call = calls.firstOrNull { it in autoAnswered && stateOf(it) == Call.STATE_ACTIVE } ?: return
-        when (val current = currentRoute()) {
-            AudioRoute.SPEAKER -> {
-                speakerHandled.add(call)
-                AJLog.i("AJ_SPEAKER_OK ${describe(call)}")
+    /** Moves the sound of the auto-answered call to the chosen place (loudspeaker or earpiece), then sets its volume. */
+    private fun ensureAutoRoute() {
+        val call = activeAutoCall() ?: return
+        val current = currentRoute()
+        when {
+            current == autoTarget -> {
+                routeHandled.add(call)
+                AJLog.i("AJ_ROUTE_OK ${describe(call)} target=$autoTarget")
+                applyAutoVolume(call)
             }
-            AudioRoute.WIRED_HEADSET, AudioRoute.BLUETOOTH -> {
-                speakerHandled.add(call)
-                AJLog.i("AJ_SPEAKER_SKIP ${describe(call)} route=$current")
+            current in HEADSET_ROUTES -> {
+                // Headphones in use: the sound stays in them.
+                routeHandled.add(call)
+                AJLog.i("AJ_ROUTE_SKIP ${describe(call)} target=$autoTarget reason=headset route=$current")
+                applyAutoVolume(call)
+            }
+            availableRoutes.isNotEmpty() && autoTarget !in availableRoutes -> {
+                routeHandled.add(call)
+                AJLog.i("AJ_ROUTE_SKIP ${describe(call)} target=$autoTarget reason=not_available route=$current")
+                applyAutoVolume(call)
+            }
+            routeAttempts >= MAX_ROUTE_ATTEMPTS -> {
+                AJLog.w("AJ_ROUTE_FAIL ${describe(call)} target=$autoTarget route=$current")
+                applyAutoVolume(call)
             }
             else -> {
-                if (speakerAttempts >= MAX_SPEAKER_ATTEMPTS) {
-                    AJLog.w("AJ_SPEAKER_FAIL ${describe(call)} route=$current")
-                    return
-                }
-                speakerAttempts++
-                AJLog.i("AJ_SPEAKER_TRY attempt=$speakerAttempts route=$current")
-                setSpeaker(true)
-                handler.postDelayed(speakerRunnable, SPEAKER_RETRY_MS)
+                routeAttempts++
+                AJLog.i("AJ_ROUTE_TRY attempt=$routeAttempts target=$autoTarget route=$current")
+                requestRoute(autoTarget)
+                handler.postDelayed(routeRunnable, ROUTE_RETRY_MS)
             }
         }
     }
 
-    /** Right after an auto-answer the phone may move the sound back to the earpiece: put it back on the speaker. */
-    private fun watchSpeaker() {
-        if (userChoseRoute || route != AudioRoute.EARPIECE) return
-        if (SystemClock.elapsedRealtime() > speakerWatchUntil) return
-        val call = calls.firstOrNull { it in autoAnswered && stateOf(it) == Call.STATE_ACTIVE } ?: return
-        if (call !in speakerHandled) return // the first round of attempts is still running
-        AJLog.i("AJ_SPEAKER_REAPPLY ${describe(call)}")
-        speakerHandled.remove(call)
-        speakerAttempts = 0
-        handler.removeCallbacks(speakerRunnable)
-        handler.postDelayed(speakerRunnable, 300L)
+    /** Right after an auto-answer the phone may move the sound elsewhere: put it back where it was chosen. */
+    private fun watchAutoRoute() {
+        if (userChoseRoute) return
+        if (route == autoTarget || route == AudioRoute.UNKNOWN || route in HEADSET_ROUTES) return
+        if (SystemClock.elapsedRealtime() > routeWatchUntil) return
+        if (autoTarget !in availableRoutes) return
+        val call = activeAutoCall() ?: return
+        if (call !in routeHandled) return // the first round of attempts is still running
+        AJLog.i("AJ_ROUTE_REAPPLY ${describe(call)} target=$autoTarget route=$route")
+        routeHandled.remove(call)
+        routeAttempts = 0
+        handler.removeCallbacks(routeRunnable)
+        handler.postDelayed(routeRunnable, 300L)
     }
+
+    /** Sets the call volume chosen in the settings, once per auto-answered call, remembering the old level. */
+    private fun applyAutoVolume(call: Call) {
+        if (autoVolumeStep <= 0 || volumeSetFor === call) return
+        val am = appContext?.getSystemService(AudioManager::class.java) ?: return
+        try {
+            val stream = AudioManager.STREAM_VOICE_CALL
+            val max = am.getStreamMaxVolume(stream)
+            val min = am.getStreamMinVolume(stream)
+            val level = (min + Math.round((max - min) * autoVolumeStep / Settings.MAX_VOLUME_STEP.toFloat()))
+                .coerceIn(maxOf(min, 1), max)
+            val before = am.getStreamVolume(stream)
+            am.setStreamVolume(stream, level, 0)
+            volumeSetFor = call
+            if (volumeToRestore == null) volumeToRestore = before
+            AJLog.i("AJ_VOLUME set=$level max=$max was=$before now=${am.getStreamVolume(stream)}")
+        } catch (e: Exception) {
+            AJLog.w("AJ_VOLUME_FAIL", e)
+        }
+    }
+
+    private fun restoreAutoVolume() {
+        val previous = volumeToRestore ?: return
+        volumeToRestore = null
+        volumeSetFor = null
+        val am = appContext?.getSystemService(AudioManager::class.java) ?: return
+        try {
+            am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previous, 0)
+            AJLog.i("AJ_VOLUME restored=$previous")
+        } catch (e: Exception) {
+            AJLog.w("AJ_VOLUME_RESTORE_FAIL", e)
+        }
+    }
+
+    // ---------------------------------------------------------------- sound buttons on the call screen
 
     /** The speaker button on the call screen. From then on the person's choice wins. */
     fun toggleSpeakerByUser() {
         userChoseRoute = true
-        handler.removeCallbacks(speakerRunnable)
+        handler.removeCallbacks(routeRunnable)
         setSpeaker(route != AudioRoute.SPEAKER)
+    }
+
+    /** A choice from the sound menu (shown when Bluetooth or wired headphones are connected). */
+    fun chooseRouteByUser(target: AudioRoute) {
+        userChoseRoute = true
+        handler.removeCallbacks(routeRunnable)
+        requestRoute(target)
+    }
+
+    /** A readable name for a sound route, e.g. the Bluetooth headset's own name on Android 14+. */
+    fun routeName(ctx: Context, target: AudioRoute): String {
+        if (Build.VERSION.SDK_INT >= 34 && target == AudioRoute.BLUETOOTH) {
+            Api34.nameOf(endpoints, target)?.let { return it }
+        }
+        return ctx.getString(
+            when (target) {
+                AudioRoute.SPEAKER -> R.string.route_speaker
+                AudioRoute.EARPIECE -> R.string.route_earpiece
+                AudioRoute.WIRED_HEADSET -> R.string.route_wired
+                AudioRoute.BLUETOOTH -> R.string.route_bluetooth
+                else -> R.string.speaker
+            },
+        )
     }
 
     private fun currentRoute(): AudioRoute {
@@ -315,6 +405,27 @@ object CallManager {
         @Suppress("DEPRECATION")
         val state = service?.callAudioState ?: return AudioRoute.UNKNOWN
         return AudioRoutes.fromAudioState(state.route)
+    }
+
+    private fun requestRoute(target: AudioRoute) {
+        val svc = service ?: return
+        AJLog.i("AJ_SET_ROUTE target=$target")
+        if (Build.VERSION.SDK_INT >= 34) {
+            val endpoint = Api34.find(endpoints, target)
+            if (endpoint != null) {
+                Api34.request(svc, endpoint)
+                return
+            }
+        }
+        val legacy = when (target) {
+            AudioRoute.SPEAKER -> CallAudioState.ROUTE_SPEAKER
+            AudioRoute.EARPIECE -> CallAudioState.ROUTE_EARPIECE
+            AudioRoute.WIRED_HEADSET -> CallAudioState.ROUTE_WIRED_HEADSET
+            AudioRoute.BLUETOOTH -> CallAudioState.ROUTE_BLUETOOTH
+            else -> return
+        }
+        @Suppress("DEPRECATION")
+        svc.setAudioRoute(legacy)
     }
 
     fun setSpeaker(on: Boolean) {
@@ -530,6 +641,8 @@ object CallManager {
         Call.STATE_PULLING_CALL -> "PULLING_CALL"
         else -> "STATE_$state"
     }
+
+    private val HEADSET_ROUTES = setOf(AudioRoute.WIRED_HEADSET, AudioRoute.BLUETOOTH, AudioRoute.STREAMING)
 
     private val BUSY_STATES = setOf(
         Call.STATE_ACTIVE,

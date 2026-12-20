@@ -14,8 +14,10 @@ import android.widget.Button
 import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
 import com.piwza.applejuice.R
+import com.piwza.applejuice.Settings
 import com.piwza.applejuice.call.AudioRoute
 import com.piwza.applejuice.call.CallManager
 
@@ -43,6 +45,8 @@ class CallActivity : Activity(), CallManager.Listener {
     private lateinit var btnMute: ImageButton
     private lateinit var btnSpeaker: ImageButton
     private lateinit var btnKeypad: ImageButton
+    private lateinit var txtAutoHint: TextView
+    private lateinit var txtSpeakerLabel: TextView
 
     private var keypadOpen = false
     private var closing = false
@@ -78,6 +82,8 @@ class CallActivity : Activity(), CallManager.Listener {
         btnMute = findViewById(R.id.btnMute)
         btnSpeaker = findViewById(R.id.btnSpeaker)
         btnKeypad = findViewById(R.id.btnKeypad)
+        txtAutoHint = findViewById(R.id.txtAutoHint)
+        txtSpeakerLabel = findViewById(R.id.txtSpeakerLabel)
 
         findViewById<View>(R.id.btnAnswer).setOnClickListener {
             CallManager.ringingCall()?.let { CallManager.answer(it) }
@@ -88,7 +94,7 @@ class CallActivity : Activity(), CallManager.Listener {
         findViewById<View>(R.id.btnCancelAuto).setOnClickListener { CallManager.cancelAutoAnswer() }
         btnEnd.setOnClickListener { CallManager.primaryCall()?.let { CallManager.hangup(it) } }
         btnMute.setOnClickListener { CallManager.setMuted(!CallManager.isMuted) }
-        btnSpeaker.setOnClickListener { CallManager.toggleSpeakerByUser() }
+        btnSpeaker.setOnClickListener { onSoundButton() }
         btnKeypad.setOnClickListener {
             keypadOpen = !keypadOpen
             render()
@@ -178,11 +184,45 @@ class CallActivity : Activity(), CallManager.Listener {
         showOtherCall(primary)
 
         btnSpeaker.isActivated = CallManager.route == AudioRoute.SPEAKER
+        txtSpeakerLabel.text = if (hasHeadsetChoice()) {
+            CallManager.routeName(this, CallManager.route)
+        } else {
+            getString(R.string.speaker)
+        }
+        if (boxAuto.visibility == View.VISIBLE) {
+            val earpiece = Settings.get(this).autoRoute == Settings.AutoRoute.EARPIECE
+            txtAutoHint.setText(if (earpiece) R.string.auto_answer_hint_earpiece else R.string.auto_answer_hint)
+        }
         btnMute.isActivated = CallManager.isMuted
         btnKeypad.isActivated = keypadOpen
         boxKeypad.visibility = if (keypadOpen && rowControls.visibility == View.VISIBLE) View.VISIBLE else View.GONE
 
         updateTimers()
+    }
+
+    private fun hasHeadsetChoice(): Boolean = CallManager.availableRoutes.any {
+        it == AudioRoute.BLUETOOTH || it == AudioRoute.WIRED_HEADSET
+    }
+
+    /** Speaker button: a plain on/off switch, or a short menu when headphones are connected too. */
+    private fun onSoundButton() {
+        if (!hasHeadsetChoice()) {
+            CallManager.toggleSpeakerByUser()
+            return
+        }
+        val order = listOf(AudioRoute.BLUETOOTH, AudioRoute.WIRED_HEADSET, AudioRoute.SPEAKER, AudioRoute.EARPIECE)
+            .filter { it in CallManager.availableRoutes }
+        val menu = PopupMenu(this, btnSpeaker)
+        order.forEachIndexed { index, target ->
+            val item = menu.menu.add(0, index, index, CallManager.routeName(this, target))
+            item.isCheckable = true
+            item.isChecked = CallManager.route == target
+        }
+        menu.setOnMenuItemClickListener { item ->
+            order.getOrNull(item.itemId)?.let { CallManager.chooseRouteByUser(it) }
+            true
+        }
+        menu.show()
     }
 
     /** A second call: either one ringing while we talk, or one on hold. */

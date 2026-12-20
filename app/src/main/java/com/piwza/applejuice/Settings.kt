@@ -25,6 +25,20 @@ class Settings private constructor(private val prefs: SharedPreferences) {
             prefs.edit().putInt(KEY_DELAY, value.coerceIn(MIN_DELAY, MAX_DELAY)).commit()
         }
 
+    /** Where the sound goes when the app answers by itself. */
+    var autoRoute: AutoRoute
+        get() = if (prefs.getString(KEY_AUTO_ROUTE, null) == ROUTE_EARPIECE) AutoRoute.EARPIECE else AutoRoute.SPEAKER
+        set(value) {
+            prefs.edit().putString(KEY_AUTO_ROUTE, if (value == AutoRoute.EARPIECE) ROUTE_EARPIECE else ROUTE_SPEAKER).commit()
+        }
+
+    /** Call volume when the app answers by itself: 0 = leave it as it is, 1..5 = 20%..100%. */
+    var autoVolumeStep: Int
+        get() = prefs.getInt(KEY_AUTO_VOLUME, 0).coerceIn(0, MAX_VOLUME_STEP)
+        set(value) {
+            prefs.edit().putInt(KEY_AUTO_VOLUME, value.coerceIn(0, MAX_VOLUME_STEP)).commit()
+        }
+
     fun numbers(): List<AllowedNumber> {
         val raw = prefs.getString(KEY_NUMBERS, null) ?: return emptyList()
         return try {
@@ -66,11 +80,18 @@ class Settings private constructor(private val prefs: SharedPreferences) {
 
     enum class AddResult { ADDED, DUPLICATE, INVALID }
 
+    enum class AutoRoute { SPEAKER, EARPIECE }
+
     companion object {
         private const val PREFS_NAME = "settings"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_DELAY = "delay_sec"
         private const val KEY_NUMBERS = "numbers"
+        private const val KEY_AUTO_ROUTE = "auto_route"
+        private const val KEY_AUTO_VOLUME = "auto_volume"
+        private const val ROUTE_SPEAKER = "speaker"
+        private const val ROUTE_EARPIECE = "earpiece"
+        const val MAX_VOLUME_STEP = 5
         const val DEFAULT_DELAY = 2
         const val MIN_DELAY = 0
         const val MAX_DELAY = 30

@@ -23,6 +23,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import com.piwza.applejuice.AllowedNumber
@@ -49,6 +50,8 @@ class MainActivity : Activity() {
     private lateinit var listNumbers: LinearLayout
     private lateinit var txtEmpty: TextView
     private lateinit var inputNumber: EditText
+    private lateinit var radioRoute: RadioGroup
+    private lateinit var txtVolume: TextView
 
     private var roleRequestFailed = false
     private var permissionFix = PermissionFix.NONE
@@ -71,6 +74,8 @@ class MainActivity : Activity() {
         listNumbers = findViewById(R.id.listNumbers)
         txtEmpty = findViewById(R.id.txtEmpty)
         inputNumber = findViewById(R.id.inputNumber)
+        radioRoute = findViewById(R.id.radioRoute)
+        txtVolume = findViewById(R.id.txtVolume)
 
         btnSetDefault.setOnClickListener { requestDefaultDialer() }
         findViewById<View>(R.id.btnPerms).setOnClickListener { fixPermission() }
@@ -95,6 +100,18 @@ class MainActivity : Activity() {
             }
         }
         findViewById<View>(R.id.btnPickContact).setOnClickListener { pickContact() }
+        radioRoute.setOnCheckedChangeListener { _, checkedId ->
+            if (!updatingSwitch) {
+                settings.autoRoute =
+                    if (checkedId == R.id.radioEarpiece) Settings.AutoRoute.EARPIECE else Settings.AutoRoute.SPEAKER
+                refreshStatus()
+            }
+        }
+        findViewById<View>(R.id.btnVolMinus).setOnClickListener { changeVolume(-1) }
+        findViewById<View>(R.id.btnVolPlus).setOnClickListener { changeVolume(1) }
+        findViewById<View>(R.id.btnHistory).setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
+        }
         findViewById<View>(R.id.btnDialer).setOnClickListener {
             startActivity(Intent(this, DialerActivity::class.java))
         }
@@ -114,8 +131,12 @@ class MainActivity : Activity() {
         refreshPermissions()
         updatingSwitch = true
         switchEnabled.isChecked = settings.enabled
+        radioRoute.check(
+            if (settings.autoRoute == Settings.AutoRoute.EARPIECE) R.id.radioEarpiece else R.id.radioSpeaker,
+        )
         updatingSwitch = false
         refreshDelay()
+        refreshVolume()
         refreshNumbers()
         findViewById<View>(R.id.btnReturnToCall).visibility =
             if (CallManager.calls.isNotEmpty()) View.VISIBLE else View.GONE
@@ -136,6 +157,8 @@ class MainActivity : Activity() {
             !isDefault -> showStatus(false, R.string.status_not_default, R.string.status_not_default_detail)
             !settings.enabled -> showStatus(false, R.string.status_disabled, R.string.status_disabled_detail)
             settings.numbers().isEmpty() -> showStatus(false, R.string.status_no_numbers, R.string.status_no_numbers_detail)
+            settings.autoRoute == Settings.AutoRoute.EARPIECE ->
+                showStatus(true, R.string.status_ready, R.string.status_ready_detail_earpiece)
             else -> showStatus(true, R.string.status_ready, R.string.status_ready_detail)
         }
     }
@@ -258,6 +281,22 @@ class MainActivity : Activity() {
     private fun refreshDelay() {
         val seconds = settings.delaySec
         txtDelay.text = if (seconds == 0) getString(R.string.delay_now) else getString(R.string.delay_value, seconds)
+    }
+
+    // ------------------------------------------------------------ call volume after an auto-answer
+
+    private fun changeVolume(step: Int) {
+        settings.autoVolumeStep = settings.autoVolumeStep + step
+        refreshVolume()
+    }
+
+    private fun refreshVolume() {
+        val step = settings.autoVolumeStep
+        txtVolume.text = if (step == 0) {
+            getString(R.string.volume_keep)
+        } else {
+            getString(R.string.volume_pct, step * 100 / Settings.MAX_VOLUME_STEP)
+        }
     }
 
     // ------------------------------------------------------------ numbers

@@ -28,7 +28,13 @@ applog()    { adb logcat -d -b main -s AppleJuice:I 2>/dev/null | tr -d '\r'; }
 clear_log() { adb logcat -b main -c 2>/dev/null || true; }
 prefs()     { adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | tr -d '\r'; }
 home()      { adb shell input keyevent KEYCODE_HOME; sleep 1; }
-open_settings() { adb shell am start -W -n "$PKG/.ui.MainActivity" >/dev/null 2>&1; sleep 2; }
+open_settings() { # open the settings screen scrolled to the top
+  adb shell am start -W -n "$PKG/.ui.MainActivity" >/dev/null 2>&1
+  sleep 1.5
+  for _ in 1 2 3; do adb shell input swipe 540 700 540 1900 150; done
+  sleep 1
+}
+scroll_down() { adb shell input swipe 540 1700 540 500 300; sleep 1; }
 last_lines() { applog | grep -E "$1" | tail -"${2:-2}" | sed -E 's/^.*AppleJuice: //' | tr '\n' ' '; }
 
 # line_has <text1> [text2]: some app log line contains both
@@ -147,7 +153,7 @@ if wait_state "$KEY_A" ACTIVE 10; then
 else
   fail "listed number: not answered (state=$(state_of $KEY_A))"
 fi
-if wait_line "AJ_SPEAKER_OK key=$KEY_A" "" 10; then
+if wait_line "AJ_ROUTE_OK key=$KEY_A " "target=SPEAKER" 10; then
   pass "listed number: speakerphone on"
 else
   fail "listed number: speakerphone not on [$(last_lines 'AJ_(ROUTE|SPEAKER|ENDPOINT|SET_SPEAKER)' 4)]"
@@ -226,7 +232,7 @@ if wait_state "$KEY_A" ACTIVE 14; then
 else
   fail "screen off: not answered (state=$(state_of $KEY_A))"
 fi
-if wait_line "AJ_SPEAKER_OK key=$KEY_A" "" 10; then
+if wait_line "AJ_ROUTE_OK key=$KEY_A " "target=SPEAKER" 10; then
   pass "screen off + locked: speakerphone on"
 else
   fail "screen off: speakerphone not on [$(last_lines 'AJ_(ROUTE|SPEAKER)' 3)]"
@@ -307,11 +313,61 @@ ui tap-id switchEnabled >/dev/null
 sleep 1
 home
 
-# ------------------------------------------------------------------ 9. dial pad and outgoing call
+# ------------------------------------------------------------------ 9. quiet auto-answer: earpiece + volume
+open_settings
+scroll_down
+scroll_down
+ui tap-id radioEarpiece >/dev/null
+for _ in 1 2; do ui tap-id btnVolPlus >/dev/null; sleep 0.3; done
+sleep 1
+shot "11-settings-sound"
+P="$(prefs)"
+if echo "$P" | grep -q 'name="auto_route">earpiece<' && echo "$P" | grep -q 'name="auto_volume" value="2"'; then
+  pass "sound settings saved: earpiece, 40%"
+else
+  fail "sound settings [$(echo "$P" | grep -E 'auto_route|auto_volume' | tr -d '\n')]"
+fi
+home
+clear_log
+adb emu gsm call "$A"
+if wait_state "$KEY_A" ACTIVE 18; then
+  pass "quiet mode: answered by itself"
+else
+  fail "quiet mode: not answered (state=$(state_of $KEY_A))"
+fi
+# The emulator has no earpiece, so the app should notice that and leave the sound alone.
+if wait_line "AJ_ROUTE_" "target=EARPIECE" 8; then
+  pass "quiet mode: aims for the earpiece [$(last_lines 'AJ_ROUTE_(OK|SKIP|TRY|FAIL)' 1)]"
+else
+  fail "quiet mode: no earpiece handling [$(last_lines 'AJ_(ROUTE|SET_)' 3)]"
+fi
+if line_has "AJ_SET_SPEAKER on=true" || line_has "AJ_SET_ROUTE target=SPEAKER"; then
+  fail "quiet mode: switched the loudspeaker on"
+else
+  pass "quiet mode: loudspeaker not switched on"
+fi
+if wait_line "AJ_VOLUME set=" "" 8; then
+  v="$(last_lines 'AJ_VOLUME set=' 1)"
+  set_to="$(echo "$v" | sed -E 's/.*set=([0-9]+).*/\1/')"
+  now="$(echo "$v" | sed -E 's/.*now=([0-9]+).*/\1/')"
+  if [ "$set_to" = "$now" ]; then pass "quiet mode: call volume set [$v]"; else fail "quiet mode: volume did not stick [$v]"; fi
+else
+  fail "quiet mode: volume not set [$(last_lines 'AJ_VOLUME' 2)]"
+fi
+sleep 1
+shot "12-quiet-in-call"
+hangup_all
+if wait_line "AJ_VOLUME restored=" "" 6; then
+  pass "quiet mode: volume put back after the call [$(last_lines 'AJ_VOLUME restored' 1)]"
+else
+  fail "quiet mode: volume not put back"
+fi
+
+# ------------------------------------------------------------------ 10. dial pad and outgoing call
 clear_log
 adb shell am start -W -a android.intent.action.DIAL -d "tel:$X" >/dev/null 2>&1
 sleep 2
-shot "11-dial-pad"
+shot "13-dial-pad"
 top="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')"
 if echo "$top" | grep -q "$PKG/.ui.DialerActivity"; then
   pass "dial links from other apps open this dial pad"
@@ -332,7 +388,7 @@ if wait_state "$KEY_X" ACTIVE 10; then
 else
   log "      note: outgoing call state=$(state_of $KEY_X)"
 fi
-shot "12-outgoing-call"
+shot "14-outgoing-call"
 # The emulator has no earpiece (speaker only), so only check that the button asks Telecom to switch.
 if ui tap-id btnSpeaker >/dev/null && wait_line "AJ_SET_SPEAKER on=" "" 6; then
   pass "speaker button asks to switch the sound ($(last_lines 'AJ_SET_SPEAKER' 1))"
@@ -340,13 +396,25 @@ else
   fail "speaker button [$(last_lines 'AJ_(ROUTE|SET_SPEAKER|ENDPOINT)' 3)]"
 fi
 sleep 1
-shot "13-outgoing-speaker"
+shot "15-outgoing-speaker"
 if ui tap-id btnEnd >/dev/null && wait_line "AJ_REMOVED key=$KEY_X" "" 12; then
   pass "hang-up button"
 else
   fail "hang-up button"
 fi
 hangup_all
+
+# ------------------------------------------------------------------ 11. call history
+open_settings
+scroll_down
+scroll_down
+if ui tap-id btnHistory >/dev/null && ui find-id historyName 8 >/dev/null; then
+  pass "call history lists the calls [$(last_lines 'AJ_HISTORY rows' 1)]"
+else
+  fail "call history [$(last_lines 'AJ_HISTORY' 1)]"
+fi
+sleep 1
+shot "16-history"
 
 # ------------------------------------------------------------------ done
 adb logcat -d -b crash > "$OUT/crash.txt" 2>/dev/null || true

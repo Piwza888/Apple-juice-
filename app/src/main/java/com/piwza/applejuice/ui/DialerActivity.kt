@@ -42,6 +42,9 @@ class DialerActivity : Activity() {
         callButtons = findViewById(R.id.callButtons)
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnHistory).setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
+        }
         val backspace = findViewById<ImageButton>(R.id.btnBackspace)
         backspace.setOnClickListener {
             if (number.isNotEmpty()) {
