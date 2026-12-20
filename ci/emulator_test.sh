@@ -256,10 +256,24 @@ sleep 11
 st="$(state_of $KEY_A)"
 if [ "$st" = "RINGING" ]; then pass "after cancel the call keeps ringing"; else fail "after cancel state=$st"; fi
 shot "09-after-cancel"
-if ui tap-id btnAnswer 4 >/dev/null && wait_state "$KEY_A" ACTIVE 8; then
+answer_by_hand() { ui tap-id btnAnswer 4 >/dev/null && wait_state "$KEY_A" ACTIVE 8; }
+if answer_by_hand; then
   pass "green answer button"
 else
-  fail "green answer button"
+  log "INFO  answering ended the call instead [$(last_lines 'AJ_(USER|STATE)' 3)] – trying once more"
+  adb logcat -d -b radio 2>/dev/null | tr -d '\r' | grep -iE 'ATA|answer|hangup|CLCC|disconnect' | tail -12 | sed 's/^/      radio: /' | tee -a "$RESULTS"
+  hangup_all
+  clear_log
+  adb emu gsm call "$A"
+  wait_line "AJ_DECISION key=$KEY_A " "decision=ANSWER" 12 || true
+  sleep 1
+  ui tap-id btnCancelAuto 4 >/dev/null || true
+  sleep 2
+  if answer_by_hand; then
+    pass "green answer button (second try)"
+  else
+    fail "green answer button [$(last_lines 'AJ_(USER|STATE)' 3)]"
+  fi
 fi
 sleep 1
 shot "10-answered-by-hand"

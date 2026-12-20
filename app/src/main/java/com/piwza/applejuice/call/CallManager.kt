@@ -81,7 +81,8 @@ object CallManager {
 
     private val callCallback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
-            AJLog.i("AJ_STATE ${describe(call)} state=${stateName(state)}")
+            val cause = if (state == Call.STATE_DISCONNECTED) " cause=${disconnectCause(call)}" else ""
+            AJLog.i("AJ_STATE ${describe(call)} state=${stateName(state)}$cause")
             onStateChangedInternal(call, state)
         }
 
@@ -504,6 +505,12 @@ object CallManager {
 
     private fun hasOtherCall(call: Call): Boolean =
         calls.any { it !== call && stateOf(it) != Call.STATE_DISCONNECTED && stateOf(it) != Call.STATE_DISCONNECTING }
+
+    /** Why a call ended, as Telecom reports it: code/reason (2 = hung up here, 3 = other side, 1 = error). */
+    private fun disconnectCause(call: Call): String {
+        val cause = call.details?.disconnectCause ?: return "?"
+        return "${cause.code}/${cause.reason ?: ""}"
+    }
 
     private fun describe(call: Call): String {
         val raw = numberOf(call) ?: ""
