@@ -58,6 +58,16 @@ hangup_all() {
   for _ in $(seq 1 30); do phone_idle && break; sleep 0.5; done
   sleep 2
 }
+add_number() { # type a number into the box on the settings screen and press "add"
+  ui tap-id inputNumber >/dev/null
+  sleep 1
+  adb shell input keyevent KEYCODE_MOVE_END
+  adb shell input keyevent $(for _ in $(seq 1 30); do printf 'KEYCODE_DEL '; done)
+  adb shell input text "$1"
+  sleep 1.5   # let the keyboard finish sliding in before reading the button position
+  ui tap-id btnAdd >/dev/null
+  sleep 1
+}
 unlock() {
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
@@ -98,14 +108,14 @@ fi
 # ------------------------------------------------------------------ 1. settings screen
 open_settings
 shot "01-settings-empty"
-ui tap-id inputNumber >/dev/null && adb shell input text "$A" && sleep 0.5 && ui tap-id btnAdd >/dev/null
-sleep 1
-ui tap-id inputNumber >/dev/null && adb shell input text "082-345-6789" && sleep 0.5 && ui tap-id btnAdd >/dev/null
-sleep 1
+add_number "$A"
+add_number "082-345-6789"
 shot "02-settings-two-numbers"
 P="$(prefs)"
 echo "$P" > "$OUT/prefs-after-add.xml"
-if echo "$P" | grep -q "0812345678" && echo "$P" | grep -q "082-345-6789"; then
+# Each number must be its own entry (a missed tap once glued both into one).
+Q='(&quot;|")'
+if echo "$P" | grep -qE "${Q}n${Q}:${Q}0812345678${Q}" && echo "$P" | grep -qE "${Q}n${Q}:${Q}082-345-6789${Q}"; then
   pass "add 2 numbers on the settings screen"
 else
   fail "add numbers on the settings screen"

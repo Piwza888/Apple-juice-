@@ -20,6 +20,9 @@ object PhoneNumbers {
         return s.trimStart('0')
     }
 
+    /** Could this be a real phone number? Between 3 digits (short codes) and 15 (the world maximum). */
+    fun isPlausible(raw: String?): Boolean = normalize(raw).length in 3..15
+
     /** True when both numbers are the same line, whatever format they were written in. */
     fun matches(a: String?, b: String?): Boolean {
         val x = normalize(a)

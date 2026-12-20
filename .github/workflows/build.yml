@@ -64,16 +64,15 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    # Android 17 is tested too, but only as extra information while its emulator image is new.
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 36]
-        experimental: [false]
         include:
+          - api: 33
+          - api: 36
+          # Android 17, like the target phone. Its image is named android-37.x, so it is looked up.
           - api: 37
-            experimental: true
+            lookup: true
     steps:
       - uses: actions/checkout@v5
 
@@ -92,7 +91,7 @@ jobs:
         run: |
           level="${{ matrix.api }}"
           target="google_apis"
-          if [ "${{ matrix.experimental }}" = "true" ]; then
+          if [ "${{ matrix.lookup }}" = "true" ]; then
             SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager"
             LIST="$("$SDKM" --list 2>/dev/null | grep -oE "system-images;android-[^;]+;[^;]+;x86_64" | sort -uV)"
             echo "Newest x86_64 images:"; echo "$LIST" | grep -E "android-3[6-9]" || true

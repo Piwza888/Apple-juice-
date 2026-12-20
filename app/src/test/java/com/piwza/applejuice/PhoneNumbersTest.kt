@@ -42,6 +42,17 @@ class PhoneNumbersTest {
     }
 
     @Test
+    fun plausibleNumbers() {
+        assertTrue(PhoneNumbers.isPlausible("0812345678"))
+        assertTrue(PhoneNumbers.isPlausible("+66 81 234 5678"))
+        assertTrue(PhoneNumbers.isPlausible("1669"))
+        assertFalse(PhoneNumbers.isPlausible("12"))
+        assertFalse(PhoneNumbers.isPlausible("abc"))
+        // two numbers typed into one box by mistake
+        assertFalse(PhoneNumbers.isPlausible("0812345678082-345-6789"))
+    }
+
+    @Test
     fun emptyOrShortNeverMatches() {
         assertFalse(PhoneNumbers.matches("", ""))
         assertFalse(PhoneNumbers.matches(null, "0812345678"))

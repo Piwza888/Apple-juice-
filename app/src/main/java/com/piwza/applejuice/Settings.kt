@@ -44,8 +44,8 @@ class Settings private constructor(private val prefs: SharedPreferences) {
 
     fun addNumber(number: String, name: String): AddResult {
         val clean = number.trim()
+        if (!PhoneNumbers.isPlausible(clean)) return AddResult.INVALID
         val key = PhoneNumbers.normalize(clean)
-        if (key.length < 3) return AddResult.INVALID
         val list = numbers().toMutableList()
         if (list.any { PhoneNumbers.normalize(it.number) == key }) return AddResult.DUPLICATE
         list.add(AllowedNumber(clean, name.trim()))
