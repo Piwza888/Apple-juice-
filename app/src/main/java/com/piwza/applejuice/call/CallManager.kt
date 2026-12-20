@@ -34,6 +34,8 @@ object CallManager {
     private const val MIN_ANSWER_DELAY_MS = 300L
     private const val MAX_SPEAKER_ATTEMPTS = 4
     private const val SPEAKER_RETRY_MS = 800L
+    /** After an auto-answer, keep an eye on the sound route this long in case the phone moves it back. */
+    private const val SPEAKER_WATCH_MS = 6000L
 
     /** How long a new incoming call waits for the call screen before falling back to a pop-up notification. */
     private const val SCREEN_GRACE_MS = 1500L
@@ -63,6 +65,8 @@ object CallManager {
     private val autoAnswered = HashSet<Call>()
     private val speakerHandled = HashSet<Call>()
     private var speakerAttempts = 0
+    private var speakerWatchUntil = 0L
+    private var userChoseRoute = false
 
     private var proximityLock: PowerManager.WakeLock? = null
 
@@ -138,6 +142,8 @@ object CallManager {
         if (calls.isEmpty()) {
             handler.removeCallbacks(speakerRunnable)
             isMuted = false
+            userChoseRoute = false
+            speakerWatchUntil = 0L
         }
         refresh()
     }
@@ -150,12 +156,14 @@ object CallManager {
         }
         isMuted = state.isMuted
         AJLog.i("AJ_ROUTE route=$route available=$availableRoutes muted=$isMuted")
+        watchSpeaker()
         refresh()
     }
 
     fun onEndpointChanged(newRoute: AudioRoute) {
         route = newRoute
         AJLog.i("AJ_ROUTE route=$route")
+        watchSpeaker()
         refresh()
     }
 
@@ -249,6 +257,8 @@ object CallManager {
 
     private fun startSpeakerForAutoAnswer() {
         speakerAttempts = 0
+        userChoseRoute = false
+        speakerWatchUntil = SystemClock.elapsedRealtime() + SPEAKER_WATCH_MS
         handler.removeCallbacks(speakerRunnable)
         // A Bluetooth headset takes a moment to connect; wait so it is not overridden.
         val wait = if (AudioRoute.BLUETOOTH in availableRoutes) 1500L else 400L
@@ -277,6 +287,26 @@ object CallManager {
                 handler.postDelayed(speakerRunnable, SPEAKER_RETRY_MS)
             }
         }
+    }
+
+    /** Right after an auto-answer the phone may move the sound back to the earpiece: put it back on the speaker. */
+    private fun watchSpeaker() {
+        if (userChoseRoute || route != AudioRoute.EARPIECE) return
+        if (SystemClock.elapsedRealtime() > speakerWatchUntil) return
+        val call = calls.firstOrNull { it in autoAnswered && stateOf(it) == Call.STATE_ACTIVE } ?: return
+        if (call !in speakerHandled) return // the first round of attempts is still running
+        AJLog.i("AJ_SPEAKER_REAPPLY ${describe(call)}")
+        speakerHandled.remove(call)
+        speakerAttempts = 0
+        handler.removeCallbacks(speakerRunnable)
+        handler.postDelayed(speakerRunnable, 300L)
+    }
+
+    /** The speaker button on the call screen. From then on the person's choice wins. */
+    fun toggleSpeakerByUser() {
+        userChoseRoute = true
+        handler.removeCallbacks(speakerRunnable)
+        setSpeaker(route != AudioRoute.SPEAKER)
     }
 
     private fun currentRoute(): AudioRoute {

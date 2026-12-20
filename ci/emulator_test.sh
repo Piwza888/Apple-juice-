@@ -136,6 +136,7 @@ if wait_line "AJ_SPEAKER_OK key=$KEY_A" "" 10; then
 else
   fail "listed number: speakerphone not on [$(last_lines 'AJ_(ROUTE|SPEAKER|ENDPOINT|SET_SPEAKER)' 4)]"
 fi
+log "      sound routes this emulator offers: $(last_lines 'AJ_ROUTES? ' 1)"
 sleep 1
 shot "04-in-call-speaker"
 adb shell dumpsys telecom > "$OUT/dumpsys-telecom.txt" 2>&1
@@ -302,8 +303,9 @@ else
   log "      note: outgoing call state=$(state_of $KEY_X)"
 fi
 shot "12-outgoing-call"
-if ui tap-id btnSpeaker >/dev/null && wait_line "AJ_ROUTE route=SPEAKER" "" 6; then
-  pass "speaker button"
+# The emulator has no earpiece (speaker only), so only check that the button asks Telecom to switch.
+if ui tap-id btnSpeaker >/dev/null && wait_line "AJ_SET_SPEAKER on=" "" 6; then
+  pass "speaker button asks to switch the sound ($(last_lines 'AJ_SET_SPEAKER' 1))"
 else
   fail "speaker button [$(last_lines 'AJ_(ROUTE|SET_SPEAKER|ENDPOINT)' 3)]"
 fi

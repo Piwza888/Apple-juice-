@@ -88,7 +88,7 @@ class CallActivity : Activity(), CallManager.Listener {
         findViewById<View>(R.id.btnCancelAuto).setOnClickListener { CallManager.cancelAutoAnswer() }
         btnEnd.setOnClickListener { CallManager.primaryCall()?.let { CallManager.hangup(it) } }
         btnMute.setOnClickListener { CallManager.setMuted(!CallManager.isMuted) }
-        btnSpeaker.setOnClickListener { CallManager.setSpeaker(CallManager.route != AudioRoute.SPEAKER) }
+        btnSpeaker.setOnClickListener { CallManager.toggleSpeakerByUser() }
         btnKeypad.setOnClickListener {
             keypadOpen = !keypadOpen
             render()
