@@ -58,15 +58,21 @@ hangup_all() {
   for _ in $(seq 1 30); do phone_idle && break; sleep 0.5; done
   sleep 2
 }
-add_number() { # type a number into the box on the settings screen and press "add"
-  ui tap-id inputNumber >/dev/null
-  sleep 1
-  adb shell input keyevent KEYCODE_MOVE_END
-  adb shell input keyevent $(for _ in $(seq 1 30); do printf 'KEYCODE_DEL '; done)
-  adb shell input text "$1"
-  sleep 1.5   # let the keyboard finish sliding in before reading the button position
-  ui tap-id btnAdd >/dev/null
-  sleep 1
+add_number() { # type a number into the box on the settings screen and press "add" (the first keyboard start can be slow)
+  local attempt
+  for attempt in 1 2 3; do
+    ui tap-id inputNumber >/dev/null
+    sleep 1.5
+    adb shell input keyevent KEYCODE_MOVE_END
+    adb shell input keyevent $(for _ in $(seq 1 30); do printf 'KEYCODE_DEL '; done)
+    adb shell input text "$1"
+    sleep 1.5   # let the keyboard finish sliding in before reading the button position
+    ui tap-id btnAdd >/dev/null
+    sleep 1
+    prefs | grep -q -- "$1" && return 0
+    log "      (number $1 was not added on try $attempt, trying again)"
+  done
+  return 1
 }
 unlock() {
   adb shell input keyevent KEYCODE_WAKEUP
