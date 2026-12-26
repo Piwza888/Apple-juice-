@@ -29,7 +29,7 @@ clear_log() { adb logcat -b main -c 2>/dev/null || true; }
 prefs()     { adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | tr -d '\r'; }
 home()      { adb shell input keyevent KEYCODE_HOME; sleep 1; }
 open_settings() { # open the settings screen scrolled to the top
-  adb shell am start -W -n "$PKG/.ui.MainActivity" >/dev/null 2>&1
+  adb shell am start -W --activity-clear-top -n "$PKG/.ui.MainActivity" >/dev/null 2>&1
   sleep 1.5
   for _ in 1 2 3; do adb shell input swipe 540 700 540 1900 150; done
   sleep 1
@@ -500,10 +500,10 @@ clear_log
 adb shell am start -W -n "$PKG/.ui.DialerActivity" -a android.intent.action.DIAL -d "tel:0877777777" >/dev/null 2>&1
 sleep 2
 if ui tap-id btnSaveContact >/dev/null && wait_line "AJ_SAVE_CONTACT" "" 6; then
-  sleep 2
-  top="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')"
-  if line_has "AJ_SAVE_CONTACT" "ok=true"; then
-    pass "save-contact button opens the new-contact screen [${top##* }]"
+  sleep 3
+  top="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+' | head -1)"
+  if line_has "AJ_SAVE_CONTACT" "ok=true" && ! echo "$top" | grep -q "$PKG"; then
+    pass "save-contact button opens the new-contact screen [$top]"
   else
     log "      note: this emulator image has no contacts app to open ($(last_lines 'AJ_SAVE_CONTACT' 1))"
   fi
