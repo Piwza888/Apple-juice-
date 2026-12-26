@@ -9,6 +9,7 @@ import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.CallLog
+import android.provider.ContactsContract
 import android.telecom.TelecomManager
 import android.text.format.DateUtils
 import android.view.View
@@ -37,6 +38,7 @@ class HistoryActivity : Activity() {
     }
 
     private val entries = ArrayList<Entry>()
+    private val nameCache = HashMap<String, String>()
     private val adapter = EntryAdapter()
     private lateinit var txtEmpty: TextView
     private var askedPermission = false
@@ -67,11 +69,12 @@ class HistoryActivity : Activity() {
             showEmpty(R.string.history_need_permission)
             if (!askedPermission) {
                 askedPermission = true
-                requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), REQ_CALL_LOG)
+                requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS), REQ_CALL_LOG)
             }
             return
         }
         entries.clear()
+        nameCache.clear()
         try {
             val projection = arrayOf(
                 CallLog.Calls.NUMBER,
@@ -88,10 +91,13 @@ class HistoryActivity : Activity() {
                 "${CallLog.Calls.DATE} DESC",
             )?.use { cursor ->
                 while (cursor.moveToNext() && entries.size < MAX_ROWS) {
+                    val number = cursor.getString(0) ?: ""
+                    // Look the name up now, so a number saved a moment ago shows its name at once.
+                    val saved = savedName(number)
                     entries.add(
                         Entry(
-                            number = cursor.getString(0) ?: "",
-                            name = cursor.getString(1) ?: "",
+                            number = number,
+                            name = saved ?: cursor.getString(1) ?: "",
                             type = cursor.getInt(2),
                             date = cursor.getLong(3),
                             duration = cursor.getLong(4),
@@ -105,6 +111,23 @@ class HistoryActivity : Activity() {
         AJLog.i("AJ_HISTORY rows=${entries.size}")
         adapter.notifyDataSetChanged()
         if (entries.isEmpty()) showEmpty(R.string.history_empty) else txtEmpty.visibility = View.GONE
+    }
+
+    /** Name of the saved contact with this number, "" if none, null if contacts can't be read. */
+    private fun savedName(number: String): String? {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+        val key = PhoneNumbers.normalize(number)
+        if (key.length < 3) return null
+        nameCache[key]?.let { return it }
+        val name = try {
+            val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+            contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) ?: "" else "" } ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+        nameCache[key] = name
+        return name
     }
 
     private fun showEmpty(text: Int) {
@@ -216,6 +239,10 @@ class HistoryActivity : Activity() {
             val parts = arrayListOf(getString(typeLabel(entry.type)), whenText(entry))
             if (entry.duration > 0) parts.add(DateUtils.formatElapsedTime(entry.duration))
             row.findViewById<TextView>(R.id.historyDetail).text = parts.joinToString(" · ")
+            row.findViewById<View>(R.id.historySave).apply {
+                visibility = if (entry.hasNumber && entry.name.isBlank()) View.VISIBLE else View.GONE
+                setOnClickListener { ContactActions.addContact(this@HistoryActivity, entry.number) }
+            }
             row.findViewById<View>(R.id.historyCall).apply {
                 visibility = if (entry.hasNumber) View.VISIBLE else View.INVISIBLE
                 setOnClickListener { callBack(entry) }

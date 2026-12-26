@@ -109,6 +109,9 @@ class MainActivity : Activity() {
         }
         findViewById<View>(R.id.btnVolMinus).setOnClickListener { changeVolume(-1) }
         findViewById<View>(R.id.btnVolPlus).setOnClickListener { changeVolume(1) }
+        findViewById<View>(R.id.btnContacts).setOnClickListener {
+            startActivity(Intent(this, ContactsActivity::class.java))
+        }
         findViewById<View>(R.id.btnHistory).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }

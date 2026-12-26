@@ -415,6 +415,104 @@ else
 fi
 sleep 1
 shot "16-history"
+if ui find-id historySave 4 >/dev/null; then
+  pass "call history offers to save numbers that are not contacts yet"
+else
+  fail "call history: no save button for an unsaved number"
+fi
+
+# ------------------------------------------------------------------ 12. contacts
+C="0891112222"; KEY_C="891112222"
+# The emulator starts with no contacts, so put one in through the contacts provider.
+adb shell content insert --uri content://com.android.contacts/raw_contacts \
+  --bind account_type:n: --bind account_name:n: >/dev/null 2>&1
+RID="$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id 2>/dev/null \
+  | tr -d '\r' | sed -nE 's/.*_id=([0-9]+).*/\1/p' | sort -n | tail -1)"
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:"$RID" \
+  --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Ajtestfriend >/dev/null 2>&1
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:"$RID" \
+  --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:"$C" --bind data2:i:2 >/dev/null 2>&1
+log "      (test contact raw id=$RID)"
+
+open_settings
+scroll_down
+scroll_down
+clear_log
+if ui tap-id btnContacts >/dev/null && wait_line "AJ_CONTACTS rows=" "" 8 && ui find-id contactName 8 >/dev/null; then
+  pass "contacts screen lists the phone's contacts [$(last_lines 'AJ_CONTACTS rows' 1)]"
+else
+  fail "contacts screen [$(last_lines 'AJ_CONTACTS' 2)]"
+fi
+sleep 1
+shot "17-contacts"
+
+ui tap-id inputSearch >/dev/null
+sleep 1.5
+adb shell input text "ajtest"
+if wait_line "AJ_CONTACTS_FILTER" "shown=1" 6; then
+  pass "search contacts by name"
+else
+  fail "search by name [$(last_lines 'AJ_CONTACTS_FILTER' 2)]"
+fi
+adb shell input keyevent $(for _ in $(seq 1 10); do printf 'KEYCODE_DEL '; done)
+clear_log
+adb shell input text "0891"
+if wait_line "AJ_CONTACTS_FILTER" "shown=1" 6; then
+  pass "search contacts by number"
+else
+  fail "search by number [$(last_lines 'AJ_CONTACTS_FILTER' 2)]"
+fi
+sleep 1
+shot "18-contacts-search"
+adb shell input keyevent KEYCODE_BACK   # hide the keyboard
+sleep 1
+
+if ui tap-id contactName >/dev/null && ui tap-text "เพิ่มเข้าลิสต์รับอัตโนมัติ" >/dev/null; then
+  sleep 1.5
+  if prefs | grep -q "$KEY_C"; then
+    pass "add a contact to the auto-answer list from the contacts screen"
+  else
+    fail "contact not added to the auto-answer list"
+  fi
+else
+  fail "contact menu did not open"
+fi
+if ui find-id contactBadge 5 >/dev/null; then
+  pass "contact shows the auto-answer badge"
+else
+  fail "no auto-answer badge on the contact"
+fi
+shot "19-contacts-badge"
+
+clear_log
+if ui tap-id contactCall >/dev/null && wait_line "AJ_ADDED key=$KEY_C " "" 12; then
+  pass "call a contact from the contacts screen [$(last_lines 'AJ_CONTACT_CALL' 1)]"
+else
+  fail "call from contacts [$(last_lines 'AJ_(CONTACT_CALL|ADDED|DIAL)' 2)]"
+fi
+sleep 2
+adb emu gsm cancel "$C" >/dev/null 2>&1 || true
+for _ in $(seq 1 30); do phone_idle && break; sleep 0.5; done
+sleep 2
+
+# Save a new number from the dial pad: the phone's own "new contact" screen should open.
+clear_log
+adb shell am start -W -n "$PKG/.ui.DialerActivity" -a android.intent.action.DIAL -d "tel:0877777777" >/dev/null 2>&1
+sleep 2
+if ui tap-id btnSaveContact >/dev/null && wait_line "AJ_SAVE_CONTACT" "" 6; then
+  sleep 2
+  top="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')"
+  if line_has "AJ_SAVE_CONTACT" "ok=true"; then
+    pass "save-contact button opens the new-contact screen [${top##* }]"
+  else
+    log "      note: this emulator image has no contacts app to open ($(last_lines 'AJ_SAVE_CONTACT' 1))"
+  fi
+  shot "20-new-contact"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+else
+  fail "save-contact button on the dial pad"
+fi
 
 # ------------------------------------------------------------------ done
 adb logcat -d -b crash > "$OUT/crash.txt" 2>/dev/null || true

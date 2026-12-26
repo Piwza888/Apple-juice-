@@ -28,6 +28,7 @@ class DialerActivity : Activity() {
 
     private lateinit var txtNumber: TextView
     private lateinit var callButtons: LinearLayout
+    private lateinit var btnSaveContact: View
     private var telecom: TelecomManager? = null
 
     private val number = StringBuilder()
@@ -44,6 +45,13 @@ class DialerActivity : Activity() {
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnHistory).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
+        }
+        findViewById<View>(R.id.btnContacts).setOnClickListener {
+            startActivity(Intent(this, ContactsActivity::class.java))
+        }
+        btnSaveContact = findViewById(R.id.btnSaveContact)
+        btnSaveContact.setOnClickListener {
+            if (number.isNotEmpty()) ContactActions.addContact(this, number.toString())
         }
         val backspace = findViewById<ImageButton>(R.id.btnBackspace)
         backspace.setOnClickListener {
@@ -103,6 +111,7 @@ class DialerActivity : Activity() {
 
     private fun render() {
         txtNumber.text = number.toString()
+        btnSaveContact.visibility = if (number.isEmpty()) View.INVISIBLE else View.VISIBLE
     }
 
     private fun pasteNumber() {

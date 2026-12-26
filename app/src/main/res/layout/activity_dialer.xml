@@ -33,6 +33,15 @@
             android:textStyle="bold" />
 
         <ImageButton
+            android:id="@+id/btnContacts"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/contacts_title"
+            android:src="@drawable/ic_person"
+            android:tint="@color/text" />
+
+        <ImageButton
             android:id="@+id/btnHistory"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -82,9 +91,15 @@
         android:paddingRight="24dp"
         android:paddingBottom="28dp">
 
-        <View
+        <ImageButton
+            android:id="@+id/btnSaveContact"
             android:layout_width="56dp"
-            android:layout_height="1dp" />
+            android:layout_height="56dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/contact_save"
+            android:src="@drawable/ic_person_add"
+            android:tint="@color/text2"
+            android:visibility="invisible" />
 
         <LinearLayout
             android:id="@+id/callButtons"

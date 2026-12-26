@@ -113,4 +113,17 @@
     <string name="channel_incoming">สายเรียกเข้า</string>
     <string name="channel_ongoing">กำลังคุยสาย</string>
     <string name="notif_auto_answer">รับอัตโนมัติใน %1$d วิ</string>
+    <!-- Contacts -->
+    <string name="contacts_title">รายชื่อ</string>
+    <string name="contacts_search_hint">ค้นหาชื่อหรือเบอร์</string>
+    <string name="contacts_empty">ยังไม่มีรายชื่อในเครื่อง กดปุ่มคนมุมขวาบนเพื่อเพิ่ม</string>
+    <string name="contacts_no_match">ไม่เจอรายชื่อที่ค้นหา</string>
+    <string name="contacts_need_permission">ต้องอนุญาตให้แอปอ่านรายชื่อก่อน</string>
+    <string name="contact_new">เพิ่มรายชื่อใหม่</string>
+    <string name="contact_save">บันทึกเป็นรายชื่อ</string>
+    <string name="contact_edit">แก้ไขรายชื่อ</string>
+    <string name="contact_add_auto">เพิ่มเข้าลิสต์รับอัตโนมัติ</string>
+    <string name="contact_badge_auto">รับอัตโนมัติ</string>
+    <string name="history_short">ประวัติ</string>
+    <string name="dialer_short">แป้นโทร</string>
 </resources>

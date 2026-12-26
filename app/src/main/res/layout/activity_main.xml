@@ -434,22 +434,32 @@
             android:orientation="horizontal">
 
             <Button
+                android:id="@+id/btnContacts"
+                style="@style/SoftButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:text="@string/contacts_title" />
+
+            <Button
                 android:id="@+id/btnHistory"
                 style="@style/SoftButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:text="@string/history_title" />
+                android:text="@string/history_short" />
 
             <Button
                 android:id="@+id/btnDialer"
                 style="@style/SoftButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:text="@string/open_dialer" />
+                android:text="@string/dialer_short" />
         </LinearLayout>
 
         <TextView
